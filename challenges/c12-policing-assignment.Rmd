@@ -10,17 +10,20 @@ output:
 *Purpose*: In this last challenge we'll focus on using logistic regression to study a large, complicated dataset. Interpreting the results of a model can be challenging---both in terms of the statistics and the real-world reasoning---so we'll get some practice in this challenge.
 
 <!-- include-rubric -->
+
 # Grading Rubric
+
 <!-- -------------------------------------------------- -->
 
 Unlike exercises, **challenges will be graded**. The following rubrics define how you will be graded, both on an individual and team basis.
 
 ## Individual
+
 <!-- ------------------------- -->
 
 | Category | Needs Improvement | Satisfactory |
-|----------|----------------|--------------|
-| Effort | Some task __q__'s left unattempted | All task __q__'s attempted |
+|------------------------|------------------------|------------------------|
+| Effort | Some task **q**'s left unattempted | All task **q**'s attempted |
 | Observed | Did not document observations, or observations incorrect | Documented correct observations based on analysis |
 | Supported | Some observations not clearly supported by analysis | All observations clearly supported by analysis (table, graph, etc.) |
 | Assessed | Observations include claims not supported by the data, or reflect a level of certainty not warranted by the data | Observations are appropriately qualified by the quality & relevance of the data and (in)conclusiveness of the support |
@@ -28,10 +31,10 @@ Unlike exercises, **challenges will be graded**. The following rubrics define ho
 | Code Styled | Violations of the [style guide](https://style.tidyverse.org/) hinder readability | Code sufficiently close to the [style guide](https://style.tidyverse.org/) |
 
 ## Submission
+
 <!-- ------------------------- -->
 
 Make sure to commit both the challenge report (`report.md` file) and supporting files (`report_files/` folder) when you are done! Then submit a link to Canvas. **Your Challenge submission is not complete without all files uploaded to GitHub.**
-
 
 *Background*: We'll study data from the [Stanford Open Policing Project](https://openpolicing.stanford.edu/data/), specifically their dataset on Massachusetts State Patrol police stops.
 
@@ -41,29 +44,37 @@ library(broom)
 ```
 
 # Setup
+
 <!-- -------------------------------------------------- -->
 
-### __q1__ Go to the [Stanford Open Policing Project](https://openpolicing.stanford.edu/data/) page and download the Massachusetts State Police records in `Rds` format. Move the data to your `data` folder and match the `filename` to load the data.
+### **q1** Go to the [Stanford Open Policing Project](https://openpolicing.stanford.edu/data/) page and download the Massachusetts State Police records in `Rds` format. Move the data to your `data` folder and match the `filename` to load the data.
 
 *Note*: An `Rds` file is an R-specific file format. The function `readRDS` will read these files.
 
 ```{r q1-task}
 ## TODO: Download the data, move to your data folder, and load it
-filename <- NA_character_
+filename <- "data/yg821jf8611_ma_statewide_2020_04_01.rds"
 df_data <- readRDS(filename)
 ```
 
 # EDA
+
 <!-- -------------------------------------------------- -->
 
-### __q2__ Do your "first checks" on the dataset. What are the basic facts about this dataset?
+### **q2** Do your "first checks" on the dataset. What are the basic facts about this dataset?
 
+```{r}
+glimpse(df_data)
+head(df_data)
+
+```
 
 **Observations**:
 
 - What are the basic facts about this dataset?
-- (Your responses here)
-- ...
+- It has 3,416,238 rows and 24 columns.
+- Rows represent individual stops
+- Columns include info on where/when stops happened, info on the driver, reason for stop, and info about what happened during the stop.
 
 Note that we have both a `subject_race` and `race_Raw` column. There are a few possibilities as to what `race_Raw` represents:
 
@@ -72,25 +83,50 @@ Note that we have both a `subject_race` and `race_Raw` column. There are a few p
 
 Let's try to distinguish between these two possibilities.
 
-### __q3__ Check the set of factor levels for `subject_race` and `raw_Race`. What do you note about overlap / difference between the two sets?
+### **q3** Check the set of factor levels for `subject_race` and `raw_Race`. What do you note about overlap / difference between the two sets?
 
 ```{r q3-task}
 ## TODO: Determine the factor levels for subject_race and raw_Race
+
+df_data %>%
+  pull(subject_race) %>%
+  unique()
+
+df_data %>%
+  pull(raw_Race) %>%
+  unique()
+
+
 ```
 
 **Observations**:
 
 - What are the unique values for `subject_race`?
+  - white, hispanic, black, asian/pacific islander, other, NA, unknown
 - What are the unique values for `raw_Race`?
+  - White, Hispanic, Black, Asian or Pacific Islander, Middle Eastern of East Indian (South Asian), American Indian or Alaskan Native, NA, None - for no operator present citations only, A
 - What is the overlap between the two sets?
+  - White, Hispanic, Black, Asian/Pacific Islander, NA
 - What is the difference between the two sets?
+  - only subject_race has other and unknown and only raw_Race has Middle Eastern of East Indian (South Asian), American Indian or Alaskan Native, None - for no operator present citations only, and A.
 
-### __q4__ Check whether `subject_race` and `raw_Race` match for a large fraction of cases. Which of the two hypotheses above is most likely, based on your results?
+### **q4** Check whether `subject_race` and `raw_Race` match for a large fraction of cases. Which of the two hypotheses above is most likely, based on your results?
 
 *Note*: Just to be clear, I'm *not* asking you to do a *statistical* hypothesis test.
 
 ```{r q4-task}
 ## TODO: Devise your own way to test the hypothesis posed above.
+
+df_data %>%
+  mutate(
+    raw_Race = str_to_lower(raw_Race),
+    raw_Race = str_replace(
+      raw_Race, "asian or pacific islander", "asian/pacific islander"),
+    race_match = subject_race == raw_Race
+  ) %>%
+  summarize(
+    match_fraction = mean(race_match, na.rm = TRUE)
+  )
 ```
 
 **Observations**
@@ -102,31 +138,73 @@ Between the two hypotheses:
 
 which is most plausible, based on your results?
 
-- (Your response here)
+- Based just on the fraction that match, it seems more likely that raw_Race is an unprocessed version of subject_race because you'd expect a very high overlap.
 
 ## Vis
+
 <!-- ------------------------- -->
 
-### __q5__ Compare the *arrest rate*---the fraction of total cases in which the subject was arrested---across different factors. Create as many visuals (or tables) as you need, but make sure to check the trends across all of the `subject` variables. Answer the questions under *observations* below.
+### **q5** Compare the *arrest rate*---the fraction of total cases in which the subject was arrested---across different factors. Create as many visuals (or tables) as you need, but make sure to check the trends across all of the `subject` variables. Answer the questions under *observations* below.
 
 (Note: Create as many chunks and visuals as you need)
 
+```{r}
+df_age_arrest <-
+  df_data %>%
+  group_by(subject_age) %>%
+  summarize(
+    arrest_rate = mean(arrest_made, na.rm = TRUE),
+  )
+
+df_age_arrest %>%
+  ggplot(aes(subject_age, arrest_rate)) +
+  geom_point()
+
+```
+
+```{r}
+df_sex_arrest <-
+  df_data %>%
+  group_by(subject_sex) %>%
+  summarize(
+    arrest_rate = mean(arrest_made, na.rm = TRUE),
+  )
+
+df_sex_arrest %>%
+  ggplot(aes(subject_sex, arrest_rate)) +
+  geom_col()
+```
+
+```{r}
+df_race_arrest <-
+  df_data %>%
+  group_by(subject_race) %>%
+  summarize(
+    arrest_rate = mean(arrest_made, na.rm = TRUE),
+  ) 
+
+df_race_arrest %>%
+  ggplot(aes(x = reorder(subject_race, -arrest_rate), y = arrest_rate)) +
+  geom_col() +
+  labs(x = "Subject Race", y = "Arrest Rate")
+```
 
 **Observations**:
 
 - How does `arrest_rate` tend to vary with `subject_age`?
-  - (Your response here)
+  - Arrest rate is highest for teenagers, drops once it hits roughly legal driving age, rises and has a lower peak in the mid to late 20s, and drops slowly and steadily until the late 70s where there's some increase.
 - How does `arrest_rate` tend to vary with `subject_sex`?
-  - (Your response here)
+  - The male arrest rate is a little over double the female arrest rate.
 - How does `arrest_rate` tend to vary with `subject_race`?
-  - (Your response here)
+  - The arrest rate is highest for hispanic people, followed by black people and people categorized as other, then white and asian/pacific island, then unknown is the lowest.
 
 # Modeling
+
 <!-- -------------------------------------------------- -->
 
 We're going to use a model to study the relationship between `subject` factors and arrest rate, but first we need to understand a bit more about *dummy variables*
 
-### __q6__ Run the following code and interpret the regression coefficients. Answer the the questions under *observations* below.
+### **q6** Run the following code and interpret the regression coefficients. Answer the the questions under *observations* below.
 
 ```{r q6-task}
 ## NOTE: No need to edit; inspect the estimated model terms.
@@ -147,9 +225,9 @@ fit_q6 %>% tidy()
 **Observations**:
 
 - Which `subject_race` levels are included in fitting the model?
-  - (Your response here)
+  - White, black, and hispanic.
 - Which `subject_race` levels have terms in the model?
-  - (Your response here)
+  - White and hispanic.
 
 You should find that each factor in the model has a level *missing* in its set of terms. This is because R represents factors against a *reference level*: The model treats one factor level as "default", and each factor model term represents a change from that "default" behavior. For instance, the model above treats `subject_sex==male` as the reference level, so the `subject_sexfemale` term represents the *change in probability* of arrest due to a person being female (rather than male).
 
@@ -157,48 +235,122 @@ The this reference level approach to coding factors is necessary for [technical 
 
 By default `glm` uses the first factor level present as the reference level. Therefore we can use `mutate(factor = fct_relevel(factor, "desired_level"))` to set our `"desired_level"` as the reference factor.
 
-### __q7__ Re-fit the logistic regression from q6 setting `"white"` as the reference level for `subject_race`. Interpret the the model terms and answer the questions below.
+### **q7** Re-fit the logistic regression from q6 setting `"white"` as the reference level for `subject_race`. Interpret the the model terms and answer the questions below.
 
 ```{r q7-task}
 ## TODO: Re-fit the logistic regression, but set "white" as the reference
 ## level for subject_race
-
+fit_q7 <- 
+  glm(
+    formula = arrest_made ~ subject_age + subject_race + subject_sex,
+    data = df_data %>%
+      filter(
+        !is.na(arrest_made),
+        subject_race %in% c("white", "black", "hispanic")
+      ) %>%
+      mutate(
+        subject_race = relevel(subject_race, ref = "white")
+      ),
+    family = "binomial"
+  )
+  
 fit_q7 %>% tidy()
 ```
 
 **Observations**:
 
 - Which `subject_race` level has the highest probability of being arrested, according to this model? Which has the lowest probability?
-  - (Your response here)
+  - hispanic has the highest and black has the lowest (except white which is the reference)
 - What could explain this difference in probabilities of arrest across race? List **multiple** possibilities.
-  - (Your response here)
+  - Racial bias in police officers
+    - Choice to arrest someone
+    - Choice to search someone
+    - Choice to stop someone
+    - Different interpretation of the same behavior
+  - Socioeconomic differences
+    - Drugs
+    - Perception of someone based on wealth
+    - Difference in police presence in certain areas
 - Look at the set of variables in the dataset; do any of the columns relate to a potential explanation you listed?
-  - (Your response here)
+  - The search_conducted and contraband columns could relate to both the choice to search and the socioeconomics as less wealthy areas tend to have more drug issues but are also probably more likely to have searches conducted.
 
 One way we can explain differential arrest rates is to include some measure indicating the presence of an arrestable offense. We'll do this in a particular way in the next task.
 
-### __q8__ Re-fit the model using a factor indicating the presence of contraband in the subject's vehicle. Answer the questions under *observations* below.
+### **q8** Re-fit the model using a factor indicating the presence of contraband in the subject's vehicle. Answer the questions under *observations* below.
 
 ```{r q8-task}
 ## TODO: Repeat the modeling above, but control for whether contraband was found
 ## during the police stop
+
+fit_q8 <- 
+  glm(
+    formula = arrest_made ~ subject_age + subject_race + subject_sex,
+    data = df_data %>%
+      filter(
+        !is.na(arrest_made),
+        contraband_found == TRUE,
+        subject_race %in% c("white", "black", "hispanic")
+      ) %>%
+      mutate(
+        subject_race = relevel(subject_race, ref = "white")
+      ),
+    family = "binomial"
+  )
+
 fit_q8 %>% tidy()
 ```
 
 **Observations**:
 
 - How does controlling for found contraband affect the `subject_race` terms in the model?
-  - (Your response here)
+  - The coefficient is now negative for black and hispanic has also dropped in relation to white
 - What does the *finding of contraband* tell us about the stop? What does it *not* tell us about the stop?
-  - (Your response here)
+  - What it says: There was contraband found
+  - What it doesn't say: Whether the intial stop was justitifed, whether the decision to search was justified, whether people of different races are equally likely to be searched/whether any racial bias was involved.
 
-### __q9__ Go deeper: Pose at least one more question about the data and fit at least one more model in support of answering that question.
+### **q9** Go deeper: Pose at least one more question about the data and fit at least one more model in support of answering that question.
 
 **Observations**:
 
 - Document your question and findings
 
+How does the reason a driver was stopped relate to the probability that they were arrested?
+
+```{r}
+fit_q9 <- 
+  glm(
+    formula = arrest_made ~ reason_for_stop,
+    data = df_data %>%
+      filter(
+        !is.na(arrest_made),
+        !is.na(reason_for_stop)
+      ),
+    family = "binomial"
+  )
+
+fit_q9 %>% tidy()
+
+df_reason_arrest <-
+  df_data %>%
+  group_by(reason_for_stop) %>%
+  summarize(
+    arrest_rate = mean(arrest_made, na.rm = TRUE),
+    n = n()
+  )
+
+df_reason_arrest %>%
+  ggplot(aes(x = reorder(reason_for_stop, -arrest_rate), y = arrest_rate)) +
+  geom_col() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(
+    x = "reason_for_stop"
+  )
+```
+
+The arrest rate varies depending on the written down reason for the stop. ChildRest stops had the highest arrest rate aside from NA, at around 3.4%, while stops written as speed had one of the lowest, at aorund 1.1%. The regression shows negative coefficients for all of the other categories relative to ChildRest which means that they have lower odds of arrest. Interestingly, ChildRest combined with another catagory, such as SeatBelt or Speed had a lower arrest rate that ChildRest alone. This suggest that the written reason for a stop is associated with the probability of arrest. But this doesn't necessarily establish that the reason for the stop itself caused the difference, and the results may also be because of differences in the circumstances of individual stops.
+
 ## Further Reading
+
 <!-- -------------------------------------------------- -->
 
 - Stanford Open Policing Project [findings](https://openpolicing.stanford.edu/findings/).
