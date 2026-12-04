@@ -16,17 +16,20 @@ This challenge is deliberately shorter so you have time to collect and analyze y
 *Important note*: While we expect that you did your data collection with your team, you need to complete your own individual report for c10.
 
 <!-- include-rubric -->
+
 # Grading Rubric
+
 <!-- -------------------------------------------------- -->
 
 Unlike exercises, **challenges will be graded**. The following rubrics define how you will be graded, both on an individual and team basis.
 
 ## Individual
+
 <!-- ------------------------- -->
 
 | Category | Needs Improvement | Satisfactory |
-|----------|----------------|--------------|
-| Effort | Some task __q__'s left unattempted | All task __q__'s attempted |
+|----|----|----|
+| Effort | Some task **q**'s left unattempted | All task **q**'s attempted |
 | Observed | Did not document observations, or observations incorrect | Documented correct observations based on analysis |
 | Supported | Some observations not clearly supported by analysis | All observations clearly supported by analysis (table, graph, etc.) |
 | Assessed | Observations include claims not supported by the data, or reflect a level of certainty not warranted by the data | Observations are appropriately qualified by the quality & relevance of the data and (in)conclusiveness of the support |
@@ -34,12 +37,13 @@ Unlike exercises, **challenges will be graded**. The following rubrics define ho
 | Code Styled | Violations of the [style guide](https://style.tidyverse.org/) hinder readability | Code sufficiently close to the [style guide](https://style.tidyverse.org/) |
 
 ## Submission
+
 <!-- ------------------------- -->
 
 Make sure to commit both the challenge report (`report.md` file) and supporting files (`report_files/` folder) when you are done! Then submit a link to Canvas. **Your Challenge submission is not complete without all files uploaded to GitHub.**
 
-
 # Setup
+
 <!-- ----------------------------------------------------------------------- -->
 
 ```{r setup}
@@ -49,7 +53,7 @@ library(rsample)
 # TODO: Include any other packages you need
 ```
 
-### __q1__ Planning a study (TEAMWORK)
+### **q1** Planning a study (TEAMWORK)
 
 While you provided this plan in c08 (Part 1), please include your plan here. In particular, describe how you updated your plan in response to feedback.
 
@@ -58,45 +62,189 @@ While you provided this plan in c08 (Part 1), please include your plan here. In 
 - (What population are you going to study?)
   - All of the Islanders? Only the residents of Helvig? Participants meeting certain criteria (in which case, you need to list *covariates*)?
 
+  - Top 2 largest villages in Bonne Sante and the smallest 2
+
+    villages in Bonne Sante by population. (Colmar, Mahuti,
+
+    Gordes, Valais)
+
+  - **Specifically employed adults.**
+
 #### Quantity of interest
 
-- (Write your quantity of interest here)
+- Job satisfaction
+- **Measured by asking villagers "Do you like your job?" - They always give a binary Yes/No response**
 
 #### Covariates
 
-- (Write any relevant covariates here)
-- (There's probably more than one!)
+- age, income, industry
 
 #### Observation or experiment?
 
 The Islands allows you to ask islanders to complete tasks. If you just take measurements on your participants, then it's an *observational study*. But if you also introduce something that's meant to change the outcome of a measurement (e.g., drinking coffee before taking a test), that's called an *experimental study*. You need to decide whether your study is observational or experimental.
 
-- (Observation or experiment?)
+- Observational
 
 #### Question / Hypothesis
 
-- (Write your question / hypothesis here)
+- How does city population impact job satisfaction? Our hypothesis is that smaller cities will have higher job satisfaction rates.
   - This could be an observational question, like "How are X and Y related in the population?"
   - This could be an experimental question, like "What effect does X have on Y in the population?"
 
 #### Sampling plan
 
-- (What steps will you take to collect the data?)
+- Randomize the entire list of houses of a specific village,
+
+  then choose the first 68 employed people willing to talk with
+
+  us. Ask them "do you like your job" and rate their answer 1,
+
+  2, or 3, with 1 being they explicitly dislike their job, 2
+
+  being indifference, 3 being they explicitly like their job. Also collect age,
+
+  profession, and salary from the info page. **Didn't end up needing 2 because**
+
+  **all gave binary answers**.
+
+  Ignore unemployed people because we're not measuring
+
+  unemployment nor their opinions.
+
   - Be specific. For instance, if you're going to collect a random sample, how will you enumerate all of the things to be sampled?
   - Write a protocol. Document step-by-step instructions that your team will follow. That way, you can feasibly split up data collection among the whole team, while making sure each team member doesn't make ad hoc decisions that introduce bias into your results.
-- (How will you ensure the data is representative of your chosen population?)
-- (For experiments only: How will you ensure any effects you observe are due to the treatment, and not due to other factors?)
-- (How will you choose your sample size?)
+
+- Through sampling size and randomization, setting margin of error
+
+  and confidence interval so we have a specific point of reference
+
+  to know how well our data represents the entire population.
+
+- 10% margin of error at a 90% confidence level, n = 68
+
   - This should be a mix of how confident you want to be in your results, and what is actually *feasible* for your research team.
 
-### __q2__ EDA
+### **q2** EDA
 
 Conduct an EDA on your data. Add as many code chunks as you need. Ensure your EDA gives enough context of the data for us to understand what comes next in this report.
 
-### __q3__ Key Analyses
+```{r}
+filepath <- "data/c10-job-satistfaction-data.csv"
+df_jobs <- read_csv(filepath)
+df_jobs <- 
+  df_jobs %>%
+  mutate(Satisfied = if_else(Satisfied == 1, "No", "Yes")) %>%
+  mutate(Population = recode(Village,
+    "Colmar" = 5640,
+    "Mahuti" = 3108,
+    "Gordes" = 887,
+    "Valais" = 888
+  )) %>%
+  mutate(Village = reorder(Village, -Population))
+df_jobs
+```
+
+```{r}
+df_jobs %>%
+  ggplot(aes(Village, fill = Satisfied)) +
+  geom_bar(position = "dodge") 
+```
+
+```{r}
+ci_jobs <- df_jobs %>%
+  group_by(Village) %>%
+  summarize(
+    n = n(),
+    n_satisfied = sum(Satisfied == "Yes"),
+    p = n_satisfied / n,
+    SE = sqrt(p * (1 - p) / n),
+    ME = 1.645 * SE,
+    lower_CI = p - ME,
+    upper_CI = p + ME
+  ) %>%
+  select(Village, lower_CI, upper_CI, p)
+
+ci_jobs
+```
+
+```{r}
+ci_jobs %>%
+  ggplot(aes(Village, p, ymin = lower_CI, ymax = upper_CI)) +
+  geom_errorbar() +
+  labs()
+```
+
+```{r}
+df_jobs %>%
+  group_by(Village, Population) %>%
+  summarize(Satisfaction = mean(Satisfied == "Yes"), n = n()) %>%
+  ggplot(aes(Population, Satisfaction)) +
+  geom_point() +
+  geom_smooth(method = "lm")
+```
+
+```{r}
+df_jobs %>%
+  ggplot(aes(Village, Age)) +
+  geom_boxplot()
+```
+
+```{r}
+df_jobs %>%
+  ggplot(aes(Village, Income)) +
+  geom_boxplot()
+```
+
+```{r}
+df_jobs %>%
+  distinct(Job) %>%
+  arrange(Job)
+
+df_industries <- df_jobs %>%
+  mutate(Industry = case_when(
+    str_detect(Job, "Farmer|Gardener|Arborist") ~
+      "Agriculture",
+    str_detect(Job, "Butcher|Baker|Brewer|Miller|Wine Maker") ~
+      "Food makers",
+    str_detect(Job, "Barista|Waiter|Kitchen Hand|Hotel Manager") ~
+      "Hospitality",
+    str_detect(Job, "Doctor|Dentist|Nurse|Midwife|Therapist|Acupuncturist") ~
+      "Healthcare",
+    str_detect(Job, "Teacher|Professor|Librarian") ~
+      "Education",
+    str_detect(Job, "Actor|Dancer|Musician") ~
+      "Entertainers",
+    str_detect(Job, 
+      "Sculptor|Potter|Toymaker|Cooper|Turner|Engraver|Jeweller|Dressmaker|Tailor")
+      ~"Artisans",
+    str_detect(Job, "Carpenter|Plumber|Bricklayer|Glazier") ~
+      "Trades",
+    str_detect(Job, 
+      "Bureaucrat|Constable|Detective|Judge|Postman|Garbage Collector") ~
+      "Government",
+    str_detect(Job, "Botanist|Geologist|Park Ranger") ~
+      "Science",
+    str_detect(Job, "Sailor|Fisherman|Coachman") ~
+      "Boating",
+    str_detect(Job, "Journalist|Editor|Historian|Curator") ~
+      "Media/humanities",
+    str_detect(Job, "Nanny|Cleaner|Hairdresser|Pet Groomer|Courtesan") ~
+      "Personal",
+    TRUE ~ "Other"
+  ))
+
+```
+
+```{r}
+df_industries %>%
+  ggplot(aes(x = Village, fill = Industry)) +
+  geom_bar(position = "dodge") 
+```
+
+### **q3** Key Analyses
 
 Present the key analyses that support your questions / hypotheses. This could include summary statistics (e.g., a proportion of Islanders), grouped summary statistics (e.g., a proportion for group A, and for group B), or visualizations (e.g., a histogram). This section should be short, and every analysis should directly relate to q4.
 
-### __q4__ Answers
+### **q4** Answers
 
 Connect your Key Analyses to your questions / hypotheses. What did you conclude from your study?
