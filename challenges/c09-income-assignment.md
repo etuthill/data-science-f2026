@@ -99,6 +99,10 @@ library(tidyverse)
     ## ✖ dplyr::lag()    masks stats::lag()
     ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
 
+``` r
+library(ggrepel)
+```
+
 ### **q1** Load the population data from c06; simply replace `filename_pop` below.
 
 ``` r
@@ -498,8 +502,15 @@ and uncertainty.
 df_data %>%
   ggplot(aes(population_estimate, income_SE)) +
   geom_point() +
-  scale_x_log10()
+  geom_smooth() +
+  scale_x_log10() +
+  scale_y_log10() 
 ```
+
+    ## `geom_smooth()` using method = 'gam' and formula = 'y ~ s(x, bs = "cs")'
+
+    ## Warning: Removed 814 rows containing non-finite outside the scale range
+    ## (`stat_smooth()`).
 
     ## Warning: Removed 814 rows containing missing values or values outside the scale range
     ## (`geom_point()`).
@@ -510,13 +521,15 @@ df_data %>%
 
 - What *overall* trend do you see between `SE` and population? Why might
   this trend exist?
-  - At lower population, there is a wide spread of SE values, but as
-    population increases, the SE narrows down on the lower end of SE.
+  - There’s a negative trend where higher population corresponds to
+    lower income SE. It could be that the number of samples selected
+    were proportional to the overall population, which would increase
+    the denominator of the SE calculation for larger populations.
 - What does this *overall* trend tell you about the relative ease of
   studying small vs large counties?
-  - Studying larger counties is likely easier because a larger
-    population is more likely to have lower standard errors, which means
-    that their something like their estimated income is more precise.
+  - Studying larger counties is likely easier because it’s easier to
+    pull a larger sample size which gives lower SE, making estimates
+    more precise.
 
 # Going Further
 
@@ -526,6 +539,9 @@ Now it’s your turn! You have income data for every county in the United
 States: Pose your own question and try to answer it with the data.
 
 ### **q8** Pose your own question about the data. Create a visualization (or table) here, and document your observations.
+
+**Question**: How does the median income of single female households
+compare to single male households across U.S. counties?
 
 ``` r
 ## TODO: Pose and answer your own question about the data
@@ -561,10 +577,38 @@ df_q8 <-
 df_q8 %>%
 ggplot(aes(x = single_female_income, y = single_male_income)) +
   geom_point() +
+  geom_text_repel(
+    data = df_q8 %>%
+      filter(county %in% c(
+        "San Francisco County, California",
+        "Eagle County, Colorado",
+        "Trousdale County, Tennessee",
+        "Borden County, Texas"
+      )),
+    aes(label = county),
+    size = 2,
+    segment.color = "orange",
+    segment.size = 1,
+    min.segment.length = 0, 
+    nudge_x = 0.2,
+    nudge_y = -0.3,
+  ) +
   geom_abline(
-    slope = 1, intercept = 0, linetype = "dashed", color = "red", linewidth = 1.2) +
-  geom_smooth()+
-  labs(title = "Single Male vs Female Income Median by County")
+    aes(slope = 1, intercept = 0, color = "Equal income"),
+    linetype = "dashed",
+    linewidth = 1.2, 
+  ) +
+  geom_smooth(aes(color = "Trend line")) +
+  scale_color_manual(
+    name = "",
+    values = c(
+      "Equal income" = "red",
+      "Trend line" = "blue"
+    )
+  ) +
+  scale_x_log10() +
+  scale_y_log10()+
+  labs(title = "Single Male vs Female Income Median by County") 
 ```
 
     ## `geom_smooth()` using method = 'gam' and formula = 'y ~ s(x, bs = "cs")'
