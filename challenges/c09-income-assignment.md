@@ -515,7 +515,7 @@ df_data %>%
     ## Warning: Removed 814 rows containing missing values or values outside the scale range
     ## (`geom_point()`).
 
-![](c09-income-assignment_files/figure-gfm/q7-task-1.png)<!-- -->
+![](c09-income-assignment_files/figure-gfm/q7-task-1-1.png)<!-- -->
 
 **Observations**:
 
@@ -619,7 +619,7 @@ ggplot(aes(x = single_female_income, y = single_male_income)) +
     ## Warning: Removed 17 rows containing missing values or values outside the scale range
     ## (`geom_point()`).
 
-![](c09-income-assignment_files/figure-gfm/q8-task-1.png)<!-- -->
+![](c09-income-assignment_files/figure-gfm/q8-task-1-1.png)<!-- -->
 
 ``` r
 df_q8 %>%
